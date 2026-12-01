@@ -26,8 +26,16 @@ runs:
       shell: bash
       run: |
         echo Waiting until Multipass is up...
-        while ! multipass list; do
+        timeout=120
+        elapsed=0
+        while ! multipass list >/dev/null 2>&1; do
+          if [ "$elapsed" -ge "$timeout" ]; then
+            echo "::error::Timed out waiting for Multipass daemon after ${timeout}s"
+            multipass list || true
+            exit 1
+          fi
           sleep 1
+          elapsed=$((elapsed + 1))
         done
         echo Updating multipass remotes...
         multipass find --force-update

@@ -11,8 +11,21 @@ runs:
     - if: ${{ runner.os == 'Linux' }}
       shell: bash
       run: |
-        sudo snap install multipass
-        sudo chown "${USER}:$(groups | cut -d' ' -f1)" /var/snap/multipass/common/multipass_socket
+        if ! snap list multipass >/dev/null 2>&1; then
+          sudo snap install multipass
+        fi
+        socket="/var/snap/multipass/common/multipass_socket"
+        timeout=30
+        elapsed=0
+        while [ ! -S "$socket" ]; do
+          if [ "$elapsed" -ge "$timeout" ]; then
+            echo "::error::Timed out waiting for $socket"
+            exit 1
+          fi
+          sleep 1
+          elapsed=$((elapsed + 1))
+        done
+        sudo chown "${USER}:$(id -gn)" "$socket"
     - if: ${{ runner.os == 'macOS' }}
       shell: bash
       run: |

@@ -5,7 +5,7 @@ on:
     - cron: "0 0 * * 1"
   pull_request:
   push:
-    branch:
+    branches:
       - main
 
   # Allows triggering the workflow manually from the Actions tab
@@ -23,6 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         os:
+          - macos-latest
           - macos-15-intel
           - ubuntu-22.04
           - ubuntu-24.04
@@ -60,8 +61,7 @@ jobs:
         if: ${{ always() && runner.os == 'Windows' }}
         shell: pwsh
         run: |
-          Get-EventLog -LogName 'Windows Logs/Application' -Source Multipass > ${{ runner.temp }}/multipassd.log
-          sudo chown "${USER}" ${{ runner.temp }}/multipassd.log
+          Get-EventLog -LogName 'Windows Logs/Application' -Source Multipass > "${{ runner.temp }}/multipassd.log"
       - name: Upload multipass log
         if: ${{ always()  }}
         uses: actions/upload-artifact@v4

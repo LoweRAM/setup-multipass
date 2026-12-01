@@ -20,8 +20,16 @@ runs:
     - if: ${{ runner.os == 'Windows' }}
       shell: pwsh
       run: |
-        curl -o ${{ runner.temp }}/multipass.msi -L https://canonical.com/multipass/download/windows
-        msiexec.exe /a "${{ runner.temp }}/multipass.msi" /quiet /norestart
+        $msiPath = Join-Path $env:RUNNER_TEMP "multipass.msi"
+        curl.exe --fail --retry 3 -L -o $msiPath https://canonical.com/multipass/download/windows
+        $proc = Start-Process msiexec.exe -Wait -PassThru -ArgumentList '/i', $msiPath, '/quiet', '/norestart'
+        if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne 3010) {
+          throw "msiexec failed with exit code $($proc.ExitCode)"
+        }
+        $multipassBin = "C:\Program Files\Multipass\bin"
+        if (Test-Path $multipassBin) {
+          Add-Content -Path $env:GITHUB_PATH -Value $multipassBin
+        }
     - if: ${{ inputs.wait == 'true' }}
       shell: bash
       run: |

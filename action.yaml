@@ -41,6 +41,8 @@ runs:
         while ! sudo multipass authenticate $multipass_passphrase; do
           sleep 1
         done
-        sudo mv /usr/local/bin/multipass /usr/local/bin/multipass-real
-        printf '#!/bin/bash\nexec /usr/bin/sudo -E /usr/local/bin/multipass-real $@' | sudo tee /usr/local/bin/multipass
-        sudo chmod a+x /usr/local/bin/multipass
+        multipass_bin="$(command -v multipass)"
+        multipass_real="${multipass_bin}-real"
+        sudo mv "$multipass_bin" "$multipass_real"
+        printf '#!/bin/bash\nexec /usr/bin/sudo -E "%s" "$@"\n' "$multipass_real" | sudo tee "$multipass_bin" >/dev/null
+        sudo chmod a+x "$multipass_bin"

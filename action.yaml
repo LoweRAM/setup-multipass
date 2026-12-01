@@ -37,9 +37,24 @@ runs:
       shell: bash
       run: |
         multipass_passphrase=$(uuidgen)
-        multipass set local.passphrase=$multipass_passphrase
-        while ! sudo multipass authenticate $multipass_passphrase; do
+        timeout=60
+        elapsed=0
+        while ! multipass set local.passphrase="$multipass_passphrase" 2>/dev/null; do
+          if [ "$elapsed" -ge "$timeout" ]; then
+            echo "::error::Timed out waiting to set Multipass passphrase after ${timeout}s"
+            exit 1
+          fi
           sleep 1
+          elapsed=$((elapsed + 1))
+        done
+        elapsed=0
+        while ! sudo multipass authenticate "$multipass_passphrase" 2>/dev/null; do
+          if [ "$elapsed" -ge "$timeout" ]; then
+            echo "::error::Timed out waiting for Multipass authentication after ${timeout}s"
+            exit 1
+          fi
+          sleep 1
+          elapsed=$((elapsed + 1))
         done
         sudo mv /usr/local/bin/multipass /usr/local/bin/multipass-real
         printf '#!/bin/bash\nexec /usr/bin/sudo -E /usr/local/bin/multipass-real $@' | sudo tee /usr/local/bin/multipass

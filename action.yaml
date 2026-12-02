@@ -5,6 +5,18 @@ inputs:
     description: Wait for Multipass to complete install and startup
     required: false
     default: 'true'
+  version:
+    description: Multipass snap channel (Linux) to install
+    required: false
+    default: ''
+  driver:
+    description: Multipass virtualization driver to configure (e.g., qemu, lxd, hyperv)
+    required: false
+    default: ''
+  update-remotes:
+    description: Update Multipass image remotes after startup
+    required: false
+    default: 'true'
 
 runs:
   using: "composite"
@@ -12,9 +24,15 @@ runs:
     - name: Install Multipass (Linux)
       if: ${{ runner.os == 'Linux' }}
       shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
       run: |
         if ! snap list multipass >/dev/null 2>&1; then
-          sudo snap install multipass
+          if [ -n "$INPUT_VERSION" ]; then
+            sudo snap install multipass --channel "$INPUT_VERSION"
+          else
+            sudo snap install multipass
+          fi
         fi
         socket="/var/snap/multipass/common/multipass_socket"
         timeout=30
@@ -54,6 +72,8 @@ runs:
     - name: Wait for Multipass and update remotes
       if: ${{ inputs.wait == 'true' }}
       shell: bash
+      env:
+        INPUT_UPDATE_REMOTES: ${{ inputs.update-remotes }}
       run: |
         echo "Waiting until Multipass is up..."
         timeout=120
@@ -67,8 +87,17 @@ runs:
           sleep 1
           elapsed=$((elapsed + 1))
         done
-        echo "Updating multipass remotes..."
-        multipass find --force-update
+        if [ "$INPUT_UPDATE_REMOTES" = "true" ]; then
+          echo "Updating multipass remotes..."
+          multipass find --force-update
+        fi
+    - name: Configure Multipass driver
+      if: ${{ inputs.driver != '' }}
+      shell: bash
+      env:
+        INPUT_DRIVER: ${{ inputs.driver }}
+      run: |
+        multipass set local.driver="$INPUT_DRIVER"
     - if: ${{ runner.os == 'macOS' }}
       name: Configure runner to run multipass as root
       # Workaround for https://github.com/canonical/multipass/issues/4588
